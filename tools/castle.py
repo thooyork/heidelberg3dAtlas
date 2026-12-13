@@ -35,7 +35,16 @@ for e in d:
     a = sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))
     if a < 0: pts = pts[::-1]
     ruin = n in RUIN or t.get('ruins') == 'yes'
-    out.append({'n': n, 'p': pts, 'h': h, 'r': t.get('roof:shape', ''), 'ruin': ruin})
+    # building type and realistic total height (m, including roof) for the main castle parts
+    T = {'Friedrichsbau': ('palace', 34), 'Ruprechtsbau': ('palace', 24), 'Fassbau': ('palace', 18), 'Frauenzimmerbau': ('palace', 17),
+         'Ökonomiegebäude': ('palace', 14), 'Torhaus': ('palace', 14), 'Brunnenhalle': ('palace', 9),
+         'Ottheinrichsbau': ('ruin', 24), 'Englischer Bau': ('ruin', 24), 'Gläserner Saalbau': ('ruin', 20), 'Ludwigsbau': ('ruin', 16),
+         'Bibliotheksbau': ('ruin', 18), 'Zeughaus': ('ruin', 14), 'Seltenleer': ('ruin', 12),
+         'Torturm': ('tower', 50), 'Glockenturm': ('tower', 38), 'Dicker Turm': ('tower', 28), 'Krautturm': ('tower', 24), 'Apothekerturm': ('tower', 26),
+         'Altan': ('terrace', 9), 'Rondell': ('bastion', 7), 'Westzwinger': ('bastion', 5), 'Spitzkasematte': ('bastion', 9), 'Wasserkasematte': ('bastion', 6),
+         'Elisabethentor': ('gate', 7)}
+    typ, h2 = T.get(n, ('ruin' if ruin else 'palace', h))
+    out.append({'n': n, 'p': pts, 'h': h2, 'r': t.get('roof:shape', ''), 't': typ})
 import xml.etree.ElementTree as ET
 root = ET.parse('raw/castle.osm').getroot()
 nodes = {n.get('id'): (float(n.get('lat')), float(n.get('lon'))) for n in root.iter('node')}
@@ -52,4 +61,4 @@ for w in root.iter('way'):
     walls.append({'p': [proj(*q) for q in g], 'r': 1 if t.get('barrier') == 'retaining_wall' else 0, 'h': num(t.get('height')) or 0})
 print('walls', len(walls))
 json.dump({'b': out, 'w': walls}, open(sys.argv[1], 'w'), ensure_ascii=False, separators=(',', ':'))
-print(len(out)); [print(o['n'], o['h'], o['r'], o['ruin'], len(o['p'])) for o in out if o['n']]
+print(len(out)); [print(o['n'], o['h'], o['t'], len(o['p'])) for o in out]
