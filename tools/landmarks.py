@@ -1,13 +1,13 @@
 """Exports the footprints and street furniture of the hand-modelled landmarks to data/landmarks.json:
 Heiliggeistkirche, Alte Universität, Bismarckplatz, the Königstuhl transmitter towers,
-Hauptbahnhof, Stift Neuburg and the Karlstor."""
+Hauptbahnhof, Stift Neuburg, the Karlstor, the Thingstätte and the theatre."""
 import json, math, sys, xml.etree.ElementTree as ET
 S, W, N, E = 49.370, 8.630, 49.440, 8.760
 LAT0, LON0 = (S + N) / 2, (W + E) / 2
 KX = 111320 * math.cos(math.radians(LAT0)); KY = 110574
 proj = lambda la, lo: [round((lo - LON0) * KX, 2), round((la - LAT0) * KY, 2)]
 nodes, ways, ntags = {}, {}, {}
-for f in ('raw/hgk.osm', 'raw/auni.osm', 'raw/bism.osm', 'raw/towers.osm', 'raw/hbf.osm', 'raw/neuburg.osm', 'raw/karlstor.osm', 'raw/thing.osm'):
+for f in ('raw/hgk.osm', 'raw/auni.osm', 'raw/bism.osm', 'raw/towers.osm', 'raw/hbf.osm', 'raw/neuburg.osm', 'raw/karlstor.osm', 'raw/thing.osm', 'raw/theater.osm'):
     r = ET.parse(f).getroot()
     for n in r.iter('node'):
         nodes[n.get('id')] = (float(n.get('lat')), float(n.get('lon')))
@@ -76,8 +76,12 @@ out['hbf'] = {'p': poly('27117025'), 'court': poly('27117026'), 'bridge': poly('
 out['neuburg'] = {'abtei': poly('171811793'), 'church': poly('171811814'), 'towers': [poly('171811821'), poly('171811823')],
                   'walls': [line(w) for w in ('171812001', '171812009', '171812011', '171812013')]}
 out['karlstor'] = {'p': poly('87436457')}
+# Theater und Orchester Heidelberg: outline of relation 17424857 with its light court; the historic houses
+# Theaterstraße 8 (1853 auditorium front) and 10 (Blums Hof); the hall blocks where the stage tower and rehearsal cube rise
+out['theater'] = {'p': poly('917858163'), 'court': poly('1268813913'), 'h8': poly('147143984'), 'h10': poly('147143980'),
+                  'hall': poly('147144018'), 'reh': poly('147144007'), 'wings': [poly('402034495'), poly('147144025')]}
 out['thing'] = {'p': poly('24693208'), 'seats': poly('1078425540'), 'stage': poly('280162387')}   # Thingstätte amphitheatre on the Heiligenberg
 # generic buildings whose centre falls inside these outlines are replaced by the hand-built models
-out['excl'] = [out['hgk']['p'], out['auni']['p']] + [t['p'] for t in out['towers']] + [out['hbf']['p'], out['hbf']['bridge']] + roofs + [out['neuburg']['abtei'], out['neuburg']['church'], out['karlstor']['p'], out['thing']['stage']]
+out['excl'] = [out['hgk']['p'], out['auni']['p']] + [t['p'] for t in out['towers']] + [out['hbf']['p'], out['hbf']['bridge']] + roofs + [out['neuburg']['abtei'], out['neuburg']['church'], out['karlstor']['p'], out['thing']['stage'], out['theater']['p']]
 json.dump(out, open(sys.argv[1], 'w'), separators=(',', ':'))
 print({k: (len(v) if isinstance(v, list) else {kk: len(vv) if isinstance(vv, list) else vv for kk, vv in v.items()}) for k, v in out.items()})

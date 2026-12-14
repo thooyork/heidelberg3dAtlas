@@ -210,7 +210,7 @@ body.picking canvas{cursor:crosshair}
       <dt>Gelände</dt><dd><a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles / Mapzen</a> (SRTM u. a.)</dd>
       <dt>Brücken</dt><dd>Brückenwege aus OpenStreetMap; Alte Brücke mit Brückentor und Theodor-Heuss-Brücke von Hand modelliert</dd>
       <dt>Schloss</dt><dd>Gebäude und Mauern des Schlosses aus OpenStreetMap, Dächer, Fenster und Ruinenkanten modelliert</dd>
-      <dt>Wahrzeichen</dt><dd>Heiliggeistkirche, Alte Universität, Bismarckplatz, Hauptbahnhof, Karlstor, Stift Neuburg, Thingstätte und die Sendetürme auf dem Königstuhl nach Grundrissen aus OpenStreetMap und Fotos von Wikimedia Commons modelliert</dd>
+      <dt>Wahrzeichen</dt><dd>Heiliggeistkirche, Alte Universität, Bismarckplatz, Hauptbahnhof, Karlstor, Stift Neuburg, Theater, Thingstätte und die Sendetürme auf dem Königstuhl nach Grundrissen aus OpenStreetMap und Fotos von Wikimedia Commons und den Architekten modelliert</dd>
       <dt>Straßennamen</dt><dd>Benannte Straßen aus OpenStreetMap</dd>
       <dt>Wanderwege</dt><dd>Benannte Wege aus OpenStreetMap (Philosophenweg, Schlangenweg, Himmelsleiter u. a.)</dd>
       <dt>Darstellung</dt><dd><a href="https://threejs.org/">Three.js</a></dd>
@@ -252,7 +252,7 @@ const b64 = buf => { const s = atob(new TextDecoder().decode(buf).replace(/\s+/g
 const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
 let meta, H, GW, GH, STEP, W, D;
-const DV = '?v=20261214d';   // bump when data/ changes so browsers fetch the new files
+const DV = '?v=20261214e';   // bump when data/ changes so browsers fetch the new files
 const metaP = fetch('data/heidelberg.json' + DV).then(r => r.json());
 const terrainP = fetchBytes('data/terrain.b64.txt' + DV, 'Gelände', 0, .15);
 const landP = loadImg('data/land.jpg' + DV);
@@ -1371,6 +1371,48 @@ function buildLandmarks() {
     }
   }
 
+  /* ---- Theater und Orchester Heidelberg: 2012 extension by Waechter + Waechter (one low roof slab over the whole plot, facade of slender
+     light precast-concrete posts with glass behind, stage tower and rehearsal cube rising above), framing the white classicist 1853 front ---- */
+  {
+    const T = LMK.theater, P = simplify(W2(T.p), .5), H8 = W2(T.h8), H10 = W2(T.h10);
+    const [glo, ghi] = ground(P), base = glo - 1.5, g0 = (glo + ghi) / 2;
+    const CONCL = 0xe6e0d3, CONCD = 0xd6cfc0, GLT = 0x46525b, ROOFT = 0xcfcac0, OLDW = 0xf1ede5, OLDT = 0xe9dcc0, SLATE = 0x59606a;
+    const yS = g0 + 10.5 * BEX;   // the two-storey roof slab
+    // the new parts (everything but the two old houses) share one roof slab; posts on every wall that faces the street or the light court
+    const PARTS = [W2(T.hall), W2(T.reh), ...T.wings.map(W2)], OLD = [H8, H10], ALL = [...PARTS, ...OLD];
+    for (const Q of PARTS) { solid(Q, base, yS - .9, GLT); solid(Q, yS - .9, yS, CONCL); }
+    const near = (x, z, Q) => pip(x, z, Q) || Q.some(([qx, qz]) => Math.hypot(qx - x, qz - z) < 1.5);
+    // post facade: slender light posts every 1.3 m with glazing behind, and a floor band
+    const posts = (E, y0, y1, step = 1.3) => { for (const e of E) { if (e.l < 1.5) continue;
+      const m = Math.max(1, Math.round(e.l / step)), st = e.l / m;
+      for (let j = 0; j <= m; j++) { const t = st * j, x = e.ax + e.dx * t + e.nx * .25, z = e.az + e.dz * t + e.nz * .25; box(.38, y1 - y0, .7, x, (y0 + y1) / 2, z, e.ang, CONCL); }
+      if (y0 < g0 + 4) box(e.l, .5, .9, (e.ax + e.bx) / 2 + e.nx * .25, g0 + 4.6 * BEX, (e.az + e.bz) / 2 + e.nz * .25, e.ang, CONCD); } };
+    for (const Q of PARTS) posts(edges(simplify(Q, .4)).filter(e => { const ox = (e.ax + e.bx) / 2 + e.nx * 1.2, oz = (e.az + e.bz) / 2 + e.nz * 1.2; return !ALL.some(R => pip(ox, oz, R)); }), base, yS - .9);
+    // stage tower above the hall block, next to the old auditorium, and the rehearsal cube
+    const cube = (Q, w, d, h, at) => { const R = obb(Q), [cx, cz] = at || [R.cx, R.cz];
+      const C = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => [cx + R.ux * a - R.uz * b, cz + R.uz * a + R.ux * b]);
+      solid(C, yS - 1, h, GLT); posts(edges(C), yS - 1, h - .6, 1.1); solid(C, h - .6, h, CONCL); };
+    { const HL = W2(T.hall), R = obb(HL), [hx, hz] = ctr(H8), [cx, cz] = ctr(HL);
+      // tower sits between the hall centre and the old front
+      cube(HL, Math.min(R.len * .45, 18), Math.min(R.wid * .55, 15), g0 + 21 * BEX, [cx * .55 + hx * .45, cz * .55 + hz * .45]); }
+    { const RH = W2(T.reh), R = obb(RH); cube(RH, R.len * .6, R.wid * .55, g0 + 15.5 * BEX); }
+    // the historic houses: white classicist auditorium front of 1853 (Theaterstraße 8) and Blums Hof (Theaterstraße 10)
+    const oldHouse = (Q, col, h, roofCol, roofH, pil) => {
+      const S = simplify(Q, 1.2), [lo] = ground(S), top = g0 + h * BEX;
+      solid(S, lo - 1.5, top, col); cornice(edges(S), top - .2, .35, .55, 0xfbf9f4); cornice(edges(S), g0 + 4.3 * BEX, .15, .3, 0xfbf9f4);
+      const E = edges(S).filter(e => e.l > 3 && !PARTS.some(R => pip((e.ax + e.bx) / 2 + e.nx * 1.2, (e.az + e.bz) / 2 + e.nz * 1.2, R)));
+      wins(E, g0 + 2.1 * BEX, 3, 3.6 * BEX, 3.3, 1.3, 2.2 * BEX, 0xfbf9f4, GLT, 3);
+      wingRoof(S, top, roofH, roofCol, .5);
+      if (pil) { // the street front: pilasters, balcony and a low pediment-like attic
+        let F = null; for (const e of edges(S)) { const mx = (e.ax + e.bx) / 2 + e.nx * 3, mz = (e.az + e.bz) / 2 + e.nz * 3; if (e.l > 8 && !pip(mx, mz, P) && (!F || e.l > F.l)) F = e; }
+        if (F) { for (const t of [.12, .37, .63, .88]) box(.8, top - g0 - 1, .45, F.ax + F.dx * F.l * t + F.nx * .3, (g0 + top - 1) / 2, F.az + F.dz * F.l * t + F.nz * .3, F.ang, 0xfbf9f4);
+          box(F.l * .5, .35, 1.6, (F.ax + F.bx) / 2 + F.nx * .8, g0 + 4.6 * BEX, (F.az + F.bz) / 2 + F.nz * .8, F.ang, 0xfbf9f4);
+          box(F.l * .5, 1.6, .5, (F.ax + F.bx) / 2 + F.nx * .2, top + .8, (F.az + F.bz) / 2 + F.nz * .2, F.ang, 0xfbf9f4); }
+      } };
+    oldHouse(H8, OLDW, 12.5, 0x8d9096, 1.6, true);
+    oldHouse(H10, OLDT, 11, SLATE, 4, false);
+  }
+
   /* ---- Karlstor (1775–81): Roman triumphal arch in red sandstone, paired columns, attic with the electoral arms and lions, round side towers ---- */
   {
     const P = W2(LMK.karlstor.p), R = obb(P), [glo, ghi] = ground(P), base = glo - 1.5, g0 = (glo + ghi) / 2;
@@ -1701,7 +1743,7 @@ const LM = [
   ['Stift Neuburg', 'Neuburg Abbey', 49.41900, 8.74070, 0, 420, -0.4, 1.1],
   ['Karlstor', 'Charles Gate', 49.41414, 8.71806, 0, 160, -1.4, 1.2],
   ['Theodor-Heuss-Brücke', 'Theodor Heuss Bridge', 49.41208, 8.69262, 0, 420, Math.PI * 1.3, 1.15],
-  ['Theater Heidelberg', 'Theatre and Orchestra', 49.41053, 8.70335, 0, 450, Math.PI * .8, 1.05],
+  ['Theater Heidelberg', 'Theatre and Orchestra', 49.41053, 8.70335, 0, 220, 1.9, 1.1],
   ['Bahnstadt', 'Bahnstadt', 49.40100, 8.66500, 0, 1200],
 ];
 const DIST = [
