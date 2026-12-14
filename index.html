@@ -210,7 +210,7 @@ body.picking canvas{cursor:crosshair}
       <dt>Gelände</dt><dd><a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles / Mapzen</a> (SRTM u. a.)</dd>
       <dt>Brücken</dt><dd>Brückenwege aus OpenStreetMap; Alte Brücke mit Brückentor und Theodor-Heuss-Brücke von Hand modelliert</dd>
       <dt>Schloss</dt><dd>Gebäude und Mauern des Schlosses aus OpenStreetMap, Dächer, Fenster und Ruinenkanten modelliert</dd>
-      <dt>Wahrzeichen</dt><dd>Heiliggeistkirche, Alte Universität, Bismarckplatz und die Sendetürme auf dem Königstuhl nach Grundrissen aus OpenStreetMap und Fotos von Wikimedia Commons modelliert</dd>
+      <dt>Wahrzeichen</dt><dd>Heiliggeistkirche, Alte Universität, Bismarckplatz, Hauptbahnhof, Karlstor, Stift Neuburg, Thingstätte und die Sendetürme auf dem Königstuhl nach Grundrissen aus OpenStreetMap und Fotos von Wikimedia Commons modelliert</dd>
       <dt>Straßennamen</dt><dd>Benannte Straßen aus OpenStreetMap</dd>
       <dt>Wanderwege</dt><dd>Benannte Wege aus OpenStreetMap (Philosophenweg, Schlangenweg, Himmelsleiter u. a.)</dd>
       <dt>Darstellung</dt><dd><a href="https://threejs.org/">Three.js</a></dd>
@@ -252,7 +252,7 @@ const b64 = buf => { const s = atob(new TextDecoder().decode(buf).replace(/\s+/g
 const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
 let meta, H, GW, GH, STEP, W, D;
-const DV = '?v=20261213d';   // bump when data/ changes so browsers fetch the new files
+const DV = '?v=20261214d';   // bump when data/ changes so browsers fetch the new files
 const metaP = fetch('data/heidelberg.json' + DV).then(r => r.json());
 const terrainP = fetchBytes('data/terrain.b64.txt' + DV, 'Gelände', 0, .15);
 const landP = loadImg('data/land.jpg' + DV);
@@ -404,6 +404,7 @@ const terrain = new THREE.Mesh(tGeo, tMat); terrain.receiveShadow = true; scene.
 const bbuf = new Int16Array(b64(await bldP));
 // generic buildings inside these outlines are replaced by hand-built landmark models
 const LMK = await lmkP, EXCL = LMK.excl.map(P => P.map(([x, y]) => [x, -y]));
+const EXCLC = EXCL.map(P => [P.reduce((a, p) => a + p[0], 0) / P.length, P.reduce((a, p) => a + p[1], 0) / P.length]);   // curved outlines have their centre outside
 const inPoly = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 progress('Häuser errichten', .5); await nextFrame();
 const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(42);
@@ -425,7 +426,7 @@ for (let i = 0; i < bbuf.length;) {
     for (let j = 0; j < m; j++) { hx[j] = bbuf[i + j * 2] / 4; hz[j] = -bbuf[i + j * 2 + 1] / 4; }
     i += m * 2; holes.push([hx, hz]);
   }
-  { let cx = 0, cz = 0; for (let j = 0; j < n; j++) { cx += xs[j]; cz += zs[j]; } cx /= n; cz /= n; if (EXCL.some(P => inPoly(cx, cz, P))) continue; }
+  { let cx = 0, cz = 0; for (let j = 0; j < n; j++) { cx += xs[j]; cz += zs[j]; } cx /= n; cz /= n; if (EXCL.some(P => inPoly(cx, cz, P)) || EXCLC.some(([ex, ez]) => Math.hypot(ex - cx, ez - cz) < 2.5)) continue; }
   const top = base + h + 1.5;
   const wall = WALL[k].clone().offsetHSL(0, 0, (rnd() - .5) * .06);
   const tile = (k <= 1 || k === 3 || k === 4 || (k === 6 && rnd() < .6) || (k === 2 && rnd() < .3)) && rnd() < .85;
@@ -1265,6 +1266,164 @@ function buildLandmarks() {
       navGlow.push([x, top + .3, z]);
     }
   }
+
+  // roof for an arbitrary footprint of narrow wings: the eave line moves inward by half the wing width to the ridges
+  function wingRoof(P, y0, rh, col, ov = .6) {
+    let A = 0, per = 0; for (let i = 0; i < P.length; i++) { const [x1, z1] = P[i], [x2, z2] = P[(i + 1) % P.length]; A += x1 * z2 - x2 * z1; per += Math.hypot(x2 - x1, z2 - z1); }
+    const sgn = A > 0 ? 1 : -1, d = Math.abs(A) / 2 / per * .98, n = P.length;
+    const off = dist => P.map((p, i) => {
+      const a = P[(i - 1 + n) % n], b = P[(i + 1) % n];
+      const e1 = [p[0] - a[0], p[1] - a[1]], e2 = [b[0] - p[0], b[1] - p[1]], l1 = Math.hypot(...e1) || 1, l2 = Math.hypot(...e2) || 1;
+      const n1 = [-e1[1] / l1 * sgn, e1[0] / l1 * sgn], n2 = [-e2[1] / l2 * sgn, e2[0] / l2 * sgn];   // inward normals
+      let k = 1 + n1[0] * n2[0] + n1[1] * n2[1]; k = Math.max(k, .35);
+      return [p[0] + (n1[0] + n2[0]) / k * dist, p[1] + (n1[1] + n2[1]) / k * dist];
+    });
+    const r0 = off(-ov), r1 = off(d), pos = [];
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; pos.push(r0[i][0], y0 - ov * .5, r0[i][1], r0[j][0], y0 - ov * .5, r0[j][1], r1[j][0], y0 + rh, r1[j][1], r0[i][0], y0 - ov * .5, r0[i][1], r1[j][0], y0 + rh, r1[j][1], r1[i][0], y0 + rh, r1[i][1]); }
+    tri(pos, col);
+  }
+  const wins = (E, y0, rows, F, step, w, h, frame, glass, minL = 4) => {
+    for (const e of E) {
+      if (e.l < minL) continue;
+      const m = Math.max(1, Math.round((e.l - 2) / step)), st = (e.l - 2) / m;
+      for (let r = 0; r < rows; r++) for (let j = 0; j < m; j++) {
+        const t = 1 + st * (j + .5), x = e.ax + e.dx * t, z = e.az + e.dz * t, y = y0 + F * r;
+        if (frame) box(w + .4, h + .4, .2, x + e.nx * .06, y, z + e.nz * .06, e.ang, frame);
+        box(w, h, .22, x + e.nx * .12, y, z + e.nz * .12, e.ang, glass);
+      }
+    }
+  };
+  const seat = (P, lift = .25) => { const [glo, ghi] = ground(P); return [glo, ghi, ghi - (ghi - glo) * lift]; };
+
+  /* ---- Hauptbahnhof (1955): long concourse with a glass front between stone piers on the city side, round corner block, footbridge, platform canopies ---- */
+  {
+    const HB = LMK.hbf, P = simplify(W2(HB.p), .8), CT = W2(HB.court), [glo, ghi] = ground(P), base = glo - 1.5, g0 = ghi;
+    const STONE = 0xe3dccd, GLASSB = 0x3d4e5d, ROOFL = 0xa9aaa7, FRAMEG = 0x9aa0a3;
+    // main mass from the real outline, with its inner courtyard
+    const sh = new THREE.Shape(P.map(([x, z]) => new THREE.Vector2(x, -z))); sh.holes.push(new THREE.Path(CT.map(([x, z]) => new THREE.Vector2(x, -z))));
+    const mH = g0 + 10 * BEX; add(new THREE.ExtrudeGeometry(sh, { depth: mH - base, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, base, 0), STONE);
+    const sh2 = new THREE.Shape(P.map(([x, z]) => new THREE.Vector2(x, -z))); sh2.holes.push(new THREE.Path(CT.map(([x, z]) => new THREE.Vector2(x, -z))));
+    add(new THREE.ShapeGeometry(sh2).rotateX(-Math.PI / 2).translate(0, mH + .05, 0), ROOFL);
+    const E = edges(P);
+    wins(E.filter(e => e.l > 8), g0 + 2.2, 3, 3.5 * BEX, 3.4, 1.6, 2, null, GLASSB);
+    // the front: longest wall facing away from the platform canopies
+    let cx = 0, cz = 0, nn = 0; for (const r of HB.roofs) for (const [x, y] of r) { cx += x; cz -= y; nn++; } cx /= nn || 1; cz /= nn || 1;
+    let F = null; for (const e of edges(simplify(P, 3))) { const mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2; if (e.l > 30 && (mx - cx) * e.nx + (mz - cz) * e.nz > 0 && (!F || e.l > F.l)) F = e; }
+    if (F) {
+      const at = (t, o, y) => [F.ax + F.dx * t + F.nx * o, y, F.az + F.dz * t + F.nz * o], hH = g0 + 14 * BEX, dep = 20;
+      const B = (t0, t1, o0, o1, y0, y1, col) => { const [x, , z] = at((t0 + t1) / 2, (o0 + o1) / 2, 0); box(Math.abs(t1 - t0), y1 - y0, Math.abs(o1 - o0), x, (y0 + y1) / 2, z, F.ang, col); };
+      const lx = -F.nz, lz = F.nx, leftIsA = ((F.ax - F.bx) * lx + (F.az - F.bz) * lz) > 0, rR = 10, tR = leftIsA ? rR : F.l - rR;
+      const t0 = leftIsA ? rR * 1.6 : 6, t1 = leftIsA ? F.l - 6 : F.l - rR * 1.6;
+      B(t0, t1, -dep, 0, base, hH, STONE);                                                   // tall concourse hall
+      B(t0, t1, .05, .25, g0 + .3, hH - .6, GLASSB);                                         // glass front
+      const bays = Math.max(6, Math.round((t1 - t0) / 8.5)), bw = (t1 - t0) / bays;
+      for (let k = 0; k <= bays; k++) B(t0 + bw * k - .7, t0 + bw * k + .7, 0, 1, base, hH, STONE);   // stone piers
+      for (const y of [g0 + 4.6, g0 + 8.5, g0 + 12.5]) B(t0, t1, .2, .4, y, y + .25, FRAMEG);           // transoms
+      B(t0 - 1, t1 + 1, -dep - 1, 1.6, hH, hH + .7, ROOFL);                                   // thin projecting roof slab
+      B(t0, t1, 1, 4.6, g0 + 4, g0 + 4.35, ROOFL);                                            // entrance canopy
+      const [rx, , rz] = at(tR, -rR + 1, 0), rH = g0 + 17 * BEX;                              // round corner block
+      cyl(rR, rR, rH - base, rx, base, rz, STONE, 32); cyl(rR + .4, rR + .4, .6, rx, rH, rz, ROOFL, 32);
+      for (let k = -3; k <= 3; k++) { const an = Math.atan2(F.nx, F.nz) + k * .28 + (leftIsA ? -.25 : .25); box(.9, rH - g0 - 3, .3, rx + Math.sin(an) * (rR + .05), (g0 + 1 + rH - 2) / 2, rz + Math.cos(an) * (rR + .05), an, GLASSB); }
+    }
+    // footbridge over the tracks: glazed deck with a barrel roof on columns
+    { const Q = W2(HB.bridge), RB = obb(Q), [bx, bz] = ctr(Q), y0 = hAt(bx, bz) + 6.5, w = Math.min(RB.wid, 14);
+      box(RB.len, .8, w, bx, y0, bz, RB.ang, 0xbfbab0); box(RB.len, 3.6, w - .4, bx, y0 + 2.2, bz, RB.ang, 0x8fa6b2);
+      add(new THREE.CylinderGeometry(w / 2, w / 2, RB.len, 18, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, .45, 1).rotateY(RB.ang).translate(bx, y0 + 4, bz), 0x9a9d9f);
+      for (let a = -RB.len / 2 + 4; a < RB.len / 2; a += 16) for (const sd of [-1, 1]) { const [x, , z] = RB.loc(a, sd * (w / 2 - 1), 0); cyl(.35, .35, y0 - hAt(x, z), x, hAt(x, z), z, 0x8b8f92, 8); } }
+    // platform canopies on slim columns
+    for (const r of HB.roofs) {
+      const Q = W2(r), RR = obb(Q), [cxq, czq] = ctr(Q), y = hAt(cxq, czq);
+      solid(Q, y + 4.3, y + 4.75, 0xd3d0c8);
+      for (let a = -RR.len / 2 + 3; a < RR.len / 2 - 2; a += 9) { const [x, , z] = RR.loc(a, 0, 0); cyl(.22, .22, 4.4, x, hAt(x, z), z, 0x6c7277, 8); }
+    }
+  }
+
+  /* ---- Stift Neuburg: white abbey wings with slate roofs, abbey church with tall arched windows and slim spire, sandstone enclosure walls ---- */
+  {
+    const NB = LMK.neuburg, PL = 0xf3efe6, SL = 0x4f555e, SST = 0xb48a77, SST2 = 0xa1806d;
+    const A = simplify(W2(NB.abtei), .7), [alo, ahi, ag] = seat(A), F = 3.4 * BEX, aEave = ag + 3 * F + .4, EA = edges(A);
+    solid(A, alo - 2, aEave, PL);
+    for (const e of EA) box(e.l + .2, ag + .9 - (alo - 2), .45, (e.ax + e.bx) / 2 + e.nx * .08, (alo - 2 + ag + .9) / 2, (e.az + e.bz) / 2 + e.nz * .08, e.ang, SST);
+    cornice(EA, aEave - .2, .35, .5, SST);
+    wins(EA, ag + F * .55, 3, F, 3.3, 1.2, 1.8, SST, WINK);
+    wingRoof(A, aEave, 6.5 * BEX, SL);
+    const C = simplify(W2(NB.church), .7), [clo, chi, cg] = seat(C), cEave = cg + 11 * BEX, EC = edges(C);
+    solid(C, clo - 2, cEave, PL); cornice(EC, cEave - .2, .35, .5, SST);
+    for (const e of EC) { if (e.l < 7) continue; const m = Math.round(e.l / 6.5), st = e.l / m; for (let j = 0; j < m; j++) { const t = st * (j + .5), x = e.ax + e.dx * t, z = e.az + e.dz * t; panel(arched(1.9, 6.5 * BEX), .3, x + e.nx * .1, cg + 3, z + e.nz * .1, e.ang, 0x3b4450); } }
+    wingRoof(C, cEave, 9 * BEX, SL);
+    // slim tower where the church meets the abbey wing
+    const [acx, acz] = ctr(A); let tv = C[0]; for (const p of C) if (Math.hypot(p[0] - acx, p[1] - acz) < Math.hypot(tv[0] - acx, tv[1] - acz)) tv = p;
+    const [ccx, ccz] = ctr(C), dl = Math.hypot(ccx - tv[0], ccz - tv[1]) || 1, tx = tv[0] + (ccx - tv[0]) / dl * 3, tz = tv[1] + (ccz - tv[1]) / dl * 3, tTop = cEave + 6 * BEX;
+    box(4.4, tTop - cg, 4.4, tx, (cg + tTop) / 2, tz, obb(C).ang, SST);
+    box(4.8, .5, 4.8, tx, tTop, tz, obb(C).ang, SST2);
+    add(new THREE.CylinderGeometry(1.5, 1.6, 3, 8).translate(tx, tTop + 1.75, tz), SL);
+    add(new THREE.ConeGeometry(1.6, 7 * BEX, 8).translate(tx, tTop + 3.25 + 3.5 * BEX, tz), SL);
+    box(.1, 1.6, .1, tx, tTop + 3.25 + 7 * BEX + .8, tz, 0, GOLD);
+    // round wall towers and the long sandstone enclosure walls
+    for (const tp of NB.towers) { const Q = W2(tp), [x, z] = ctr(Q), r = Math.max(2.2, Math.sqrt(Math.abs(Q.reduce((s, [x1, z1], i) => { const [x2, z2] = Q[(i + 1) % Q.length]; return s + x1 * z2 - x2 * z1; }, 0)) / 2 / Math.PI)), g = Math.min(...Q.map(([a, b]) => hAt(a, b))); cyl(r, r + .2, 8, x, g - 1, z, SST2, 14); cyl(r + .3, r + .3, .5, x, g + 7, z, SST, 14); }
+    for (const wl of NB.walls) {
+      const Lw = W2(wl);
+      for (let i = 0; i < Lw.length - 1; i++) {
+        const [ax, az] = Lw[i], [bx, bz] = Lw[i + 1], l = Math.hypot(bx - ax, bz - az); if (l < .5) continue;
+        const k = Math.max(1, Math.round(l / 4)), cl = l / k, ang = Math.atan2(-(bz - az) / l, (bx - ax) / l);
+        for (let j = 0; j < k; j++) { const t = (j + .5) / k, x = ax + (bx - ax) * t, z = az + (bz - az) * t, g = hAt(x, z); box(cl + .05, 4.6, .9, x, g + .8, z, ang, SST2); box(cl + .05, .25, 1.1, x, g + 3.2, z, ang, SST); }
+      }
+    }
+  }
+
+  /* ---- Karlstor (1775–81): Roman triumphal arch in red sandstone, paired columns, attic with the electoral arms and lions, round side towers ---- */
+  {
+    const P = W2(LMK.karlstor.p), R = obb(P), [glo, ghi] = ground(P), base = glo - 1.5, g0 = (glo + ghi) / 2;
+    const KS = 0xb97b6b, KS2 = 0xc78b7b, KS3 = 0xa86d5f;
+    // the road runs east–west through the arch: facade axis is the obb axis closest to north–south
+    let fx = R.ux, fz = R.uz, Wf = R.len, Dp = R.wid; if (Math.abs(fx) > Math.abs(fz)) { fx = -R.uz; fz = R.ux; Wf = R.wid; Dp = R.len; }
+    const px = fz, pz = -fx, ang = Math.atan2(-fz, fx), at = (f, p, y) => [R.cx + fx * f + px * p, y, R.cz + fz * f + pz * p];
+    Wf = Math.max(Wf, 22); Dp = Math.min(Math.max(Dp, 8), 11);
+    const rT = Wf * .13, Wc = Wf - 3.2 * rT, He = g0 + 10 * BEX, aw = 5.6, ah = 7.4 * BEX;
+    // facade block with the archway cut into its outline, so the passage is open
+    const spr = g0 - base + ah - aw / 2, sh = new THREE.Shape();
+    sh.moveTo(-Wc / 2, 0); sh.lineTo(-aw / 2, 0); sh.lineTo(-aw / 2, spr); sh.absarc(0, spr, aw / 2, Math.PI, 0, true); sh.lineTo(aw / 2, 0);
+    sh.lineTo(Wc / 2, 0); sh.lineTo(Wc / 2, He - base); sh.lineTo(-Wc / 2, He - base); sh.lineTo(-Wc / 2, 0);
+    { const [x, , z] = at(0, 0, 0); add(new THREE.ExtrudeGeometry(sh, { depth: Dp, bevelEnabled: false, curveSegments: 12 }).translate(0, 0, -Dp / 2).rotateY(ang).translate(x, base, z), KS); }
+    for (const side of [-1, 1]) {
+      for (const fo of [aw / 2 + 1.1, Wc / 2 - .9]) for (const s2 of [-1, 1]) {   // paired three-quarter columns on pedestals, both faces
+        const [x, , z] = at(s2 * fo, side * (Dp / 2 + .35), 0);
+        box(1.5, 2.2, 1.2, x, g0 + 1.1, z, ang, KS3); cyl(.55, .6, He - 1.8 - (g0 + 2.2), x, g0 + 2.2, z, KS2, 12); box(1.4, .6, 1.3, x, He - 1.5, z, ang, KS2);
+      }
+      const [kx, , kz] = at(0, side * (Dp / 2 + .2), 0); box(1.2, 1.4, .5, kx, g0 + ah + .3, kz, ang, KS2);          // keystone
+    }
+    { const [x, , z] = at(0, 0, 0);
+      box(Wc + 1.2, 1.4, Dp + 1.4, x, He - .5, z, ang, KS2); box(Wc + 1.8, .5, Dp + 2, x, He + .4, z, ang, KS3);            // entablature and cornice
+      box(Wc * .72, 3, Dp * .8, x, He + 2.15, z, ang, KS);                                                             // attic
+      for (const side of [-1, 1]) { const [ax, , az] = at(0, side * Dp * .4, 0); box(Wc * .36, 1.4, .25, ax, He + 2.2, az, ang, KS2); }   // inscription panels
+      box(Wc * .76, .45, Dp * .86, x, He + 3.85, z, ang, KS3);
+      box(2.4, 2.4, .9, x, He + 5.25, z, ang, KS2); add(new THREE.SphereGeometry(.6, 10, 8).translate(x, He + 6.75, z), KS2);      // electoral arms
+    }
+    for (const s2 of [-1, 1]) {                                                                                          // reclining lions at the corners
+      const [x, , z] = at(s2 * Wc * .3, 0, 0); box(2.4, 1.1, 1.1, x, He + 4.6, z, ang, KS3); add(new THREE.SphereGeometry(.6, 8, 6).translate(...at(s2 * Wc * .3 + s2 * 1, 0, He + 5.4)), KS3);
+    }
+    for (const s2 of [-1, 1]) {                                                                                          // round side towers, crenellated
+      const [x, , z] = at(s2 * (Wf / 2 - rT), 0, 0), tTop = He - .6;
+      cyl(rT, rT + .15, tTop - base, x, base, z, KS, 20); cyl(rT + .35, rT + .35, .6, x, tTop - .3, z, KS3, 20);
+      for (let k = 0; k < 12; k++) { const an = k * Math.PI / 6; box(1, 1.2, .7, x + Math.sin(an) * rT, tTop + .6, z + Math.cos(an) * rT, an, KS); }
+      for (const y of [g0 + 3, g0 + 7]) for (const an of [Math.atan2(px, pz), Math.atan2(-px, -pz), Math.atan2(s2 * fx, s2 * fz)]) box(.9, 1.1, .3, x + Math.sin(an) * (rT + .05), y, z + Math.cos(an) * (rT + .05), an, 0x3d322e);
+    }
+  }
+
+  /* ---- Thingstätte (1935): stone seating rows of the amphitheatre on the Heiligenberg ---- */
+  {
+    const T = W2(LMK.thing.p), S = W2(LMK.thing.seats), [sx0, sz0] = ctr(S);
+    const ST = W2(LMK.thing.stage), [stx, stz] = ctr(ST);   // seating rows are arcs around the stage
+    { const [lo] = ground(ST); solid(ST, lo - 2, lo + 4.5, 0xb9a48c); cornice(edges(ST), lo + 4.4, .2, .4, 0xcbb9a2); }   // stone stage wall
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; S.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
+    const st = 1.2, pos = [[], []];
+    for (let x = x0; x < x1; x += st) for (let z = z0; z < z1; z += st) {
+      if (!pip(x + st / 2, z + st / 2, S)) continue;
+      const row = Math.floor(Math.hypot(x + st / 2 - stx, z + st / 2 - stz) / 2.4) % 2, y = (a, b) => hAt(a, b) + .3;
+      pos[row].push(x, y(x, z), z, x, y(x, z + st), z + st, x + st, y(x + st, z + st), z + st, x, y(x, z), z, x + st, y(x + st, z + st), z + st, x + st, y(x + st, z), z);
+    }
+    tri(pos[0], 0xcfc6b5); tri(pos[1], 0xa99f8e);
+  }
 }
 buildLandmarks();
 const castleMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -1294,6 +1453,7 @@ const treePts = [];
     treePts.push([jx, jz, con, f > 200]);
   }
   for (const [x, y] of LMK.bism.trees) treePts.push([x, -y, false, false, .55]);   // street trees on the Bismarckplatz
+  { const TS = LMK.thing.p.map(([x, y]) => [x, -y]); for (let i = treePts.length - 1; i >= 0; i--) if (inPoly(treePts[i][0], treePts[i][1], TS)) treePts.splice(i, 1); }   // keep the amphitheatre open
 }
 const decG = new THREE.IcosahedronGeometry(1, 0); decG.scale(1, 1.15, 1); decG.translate(0, 1.0, 0);
 const conG = new THREE.ConeGeometry(1, 2.6, 6); conG.translate(0, 1.3, 0);
@@ -1529,17 +1689,17 @@ const LM = [
   ['Heiliggeistkirche', 'Church of the Holy Spirit', 49.41209, 8.70967, 0, 300, .75, 1.12],
   ['Alte Universität', 'Old University', 49.41132, 8.70631, 0, 230, .2, 1.15],
   ['Bismarckplatz', 'Bismarck Square', 49.40960, 8.69300, 0, 330, .45, 1.05],
-  ['Hauptbahnhof', 'Central Station', 49.40375, 8.67540, 1, 1100],
+  ['Hauptbahnhof', 'Central Station', 49.40354, 8.67560, 1, 420, -2.2, 1.1],
   ['Philosophenweg', "Philosophers' Walk", 49.41660, 8.70250, 1, 1100, 0],
-  ['Thingstätte', 'Heiligenberg amphitheatre', 49.42130, 8.70610, 0, 1000, 0.3],
+  ['Thingstätte', 'Heiligenberg amphitheatre', 49.42384, 8.70638, 0, 420, 0.3, 1.05],
   ['Königstuhl', 'Königstuhl summit · 568 m', 49.40377, 8.72800, 1, 1300],
   ['Molkenkur', 'Molkenkur', 49.40725, 8.71500, 0, 900, Math.PI],
   ['Fernmeldeturm', 'TV tower', 49.40282, 8.73057, 0, 520, .9, 1.22],
   ['Neckarwiese', 'Neckar meadow', 49.41390, 8.69300, 0, 800],
   ['Neuenheimer Feld', 'University campus', 49.41800, 8.66900, 0, 1300],
   ['Zoo Heidelberg', 'Heidelberg Zoo', 49.41480, 8.66350, 0, 900],
-  ['Stift Neuburg', 'Neuburg Abbey', 49.41875, 8.74110, 0, 1000],
-  ['Karlstor', 'Charles Gate', 49.41414, 8.71806, 0, 800, Math.PI],
+  ['Stift Neuburg', 'Neuburg Abbey', 49.41900, 8.74070, 0, 420, -0.4, 1.1],
+  ['Karlstor', 'Charles Gate', 49.41414, 8.71806, 0, 160, -1.4, 1.2],
   ['Theodor-Heuss-Brücke', 'Theodor Heuss Bridge', 49.41208, 8.69262, 0, 420, Math.PI * 1.3, 1.15],
   ['Theater Heidelberg', 'Theatre and Orchestra', 49.41053, 8.70335, 0, 450, Math.PI * .8, 1.05],
   ['Bahnstadt', 'Bahnstadt', 49.40100, 8.66500, 0, 1200],

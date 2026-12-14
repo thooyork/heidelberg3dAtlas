@@ -1,12 +1,13 @@
-"""Exports the footprints and street furniture of four hand-modelled landmarks to data/landmarks.json:
-Heiliggeistkirche, Alte Universität, Bismarckplatz and the Königstuhl transmitter towers."""
+"""Exports the footprints and street furniture of the hand-modelled landmarks to data/landmarks.json:
+Heiliggeistkirche, Alte Universität, Bismarckplatz, the Königstuhl transmitter towers,
+Hauptbahnhof, Stift Neuburg and the Karlstor."""
 import json, math, sys, xml.etree.ElementTree as ET
 S, W, N, E = 49.370, 8.630, 49.440, 8.760
 LAT0, LON0 = (S + N) / 2, (W + E) / 2
 KX = 111320 * math.cos(math.radians(LAT0)); KY = 110574
 proj = lambda la, lo: [round((lo - LON0) * KX, 2), round((la - LAT0) * KY, 2)]
 nodes, ways, ntags = {}, {}, {}
-for f in ('raw/hgk.osm', 'raw/auni.osm', 'raw/bism.osm', 'raw/towers.osm'):
+for f in ('raw/hgk.osm', 'raw/auni.osm', 'raw/bism.osm', 'raw/towers.osm', 'raw/hbf.osm', 'raw/neuburg.osm', 'raw/karlstor.osm', 'raw/thing.osm'):
     r = ET.parse(f).getroot()
     for n in r.iter('node'):
         nodes[n.get('id')] = (float(n.get('lat')), float(n.get('lon')))
@@ -66,7 +67,17 @@ def hull(P):
     return [[round(x, 2), round(y, 2)] for x, y in lo[:-1] + up[:-1]]
 bp['pave'] = hull(cloud)
 out['bism'] = bp
+# Hauptbahnhof: 1955 station hall, the footbridge over the tracks and the platform canopies (building=roof)
+HB = (49.4015, 8.6735, 49.4060, 8.6790)
+def centre(refs): g = [nodes[r] for r in refs if r in nodes]; return sum(q[0] for q in g) / len(g), sum(q[1] for q in g) / len(g)
+roofs = [poly(w) for w, (refs, t) in ways.items() if t.get('building') == 'roof' and len(refs) > 3 and inbox(*centre(refs), HB)]
+out['hbf'] = {'p': poly('27117025'), 'court': poly('27117026'), 'bridge': poly('312561930'), 'roofs': roofs}   # station hall (outline of relation 33949), its courtyard, the footbridge over the tracks
+# Stift Neuburg: abbey wings, abbey church, round wall towers and the enclosure walls
+out['neuburg'] = {'abtei': poly('171811793'), 'church': poly('171811814'), 'towers': [poly('171811821'), poly('171811823')],
+                  'walls': [line(w) for w in ('171812001', '171812009', '171812011', '171812013')]}
+out['karlstor'] = {'p': poly('87436457')}
+out['thing'] = {'p': poly('24693208'), 'seats': poly('1078425540'), 'stage': poly('280162387')}   # Thingstätte amphitheatre on the Heiligenberg
 # generic buildings whose centre falls inside these outlines are replaced by the hand-built models
-out['excl'] = [out['hgk']['p'], out['auni']['p']] + [t['p'] for t in out['towers']]
+out['excl'] = [out['hgk']['p'], out['auni']['p']] + [t['p'] for t in out['towers']] + [out['hbf']['p'], out['hbf']['bridge']] + roofs + [out['neuburg']['abtei'], out['neuburg']['church'], out['karlstor']['p'], out['thing']['stage']]
 json.dump(out, open(sys.argv[1], 'w'), separators=(',', ':'))
 print({k: (len(v) if isinstance(v, list) else {kk: len(vv) if isinstance(vv, list) else vv for kk, vv in v.items()}) for k, v in out.items()})
