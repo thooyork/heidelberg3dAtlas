@@ -210,7 +210,7 @@ body.picking canvas{cursor:crosshair}
       <dt>Gelände</dt><dd><a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles / Mapzen</a> (SRTM u. a.)</dd>
       <dt>Brücken</dt><dd>Brückenwege aus OpenStreetMap; Alte Brücke mit Brückentor und Theodor-Heuss-Brücke von Hand modelliert</dd>
       <dt>Schloss</dt><dd>Gebäude und Mauern des Schlosses aus OpenStreetMap, Dächer, Fenster und Ruinenkanten modelliert</dd>
-      <dt>Wahrzeichen</dt><dd>Heiliggeistkirche, Alte Universität, Bismarckplatz, Hauptbahnhof, Karlstor, Stift Neuburg, Theater, Thingstätte und die Sendetürme auf dem Königstuhl nach Grundrissen aus OpenStreetMap und Fotos von Wikimedia Commons und den Architekten modelliert</dd>
+      <dt>Wahrzeichen</dt><dd>Heiliggeistkirche, Alte Universität, Bismarckplatz, Hauptbahnhof, Karlstor, Stift Neuburg, Theater, Thingstätte, Universitätsplatz, die Fußgängerzone Hauptstraße und die Sendetürme auf dem Königstuhl nach Grundrissen aus OpenStreetMap und Fotos von Wikimedia Commons und den Architekten modelliert</dd>
       <dt>Straßennamen</dt><dd>Benannte Straßen aus OpenStreetMap</dd>
       <dt>Wanderwege</dt><dd>Benannte Wege aus OpenStreetMap (Philosophenweg, Schlangenweg, Himmelsleiter u. a.)</dd>
       <dt>Darstellung</dt><dd><a href="https://threejs.org/">Three.js</a></dd>
@@ -252,7 +252,7 @@ const b64 = buf => { const s = atob(new TextDecoder().decode(buf).replace(/\s+/g
 const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
 let meta, H, GW, GH, STEP, W, D;
-const DV = '?v=20261214e';   // bump when data/ changes so browsers fetch the new files
+const DV = '?v=20261214f';   // bump when data/ changes so browsers fetch the new files
 const metaP = fetch('data/heidelberg.json' + DV).then(r => r.json());
 const terrainP = fetchBytes('data/terrain.b64.txt' + DV, 'Gelände', 0, .15);
 const landP = loadImg('data/land.jpg' + DV);
@@ -1231,6 +1231,43 @@ function buildLandmarks() {
     for (const [x, y] of B.clocks || []) { const z = -y, g = hAt(x, z); cyl(.1, .1, 3.6, x, g, z, 0x2e3133, 6); add(new THREE.CylinderGeometry(.5, .5, .25, 16).rotateX(Math.PI / 2).translate(x, g + 3.8, z), WHITE); }
   }
 
+  /* ---- Old town: the Hauptstraße pedestrian zone (since 1978) and the Universitätsplatz, paved in stone, with lanterns and benches ---- */
+  {
+    const A = LMK.alt;
+    // stone paving draped over the ground: scanline fill of the real street and square outlines, cells in a few stone tones
+    const pave = (P, st, tones, band) => {
+      const bins = tones.map(() => []); let z0 = 1e9, z1 = -1e9; P.forEach(([, z]) => { z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
+      const y = (x, z) => hAt(x, z) + .14;
+      for (let z = Math.floor(z0 / st) * st, r = 0; z < z1; z += st, r++) {
+        const zc = z + st / 2, xs = [];
+        for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > zc) !== (zj > zc)) xs.push(xi + (zc - zi) * (xj - xi) / (zj - zi)); }
+        xs.sort((a, b) => a - b);
+        for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.floor(xs[k] / st) * st; x < xs[k + 1]; x += st) {
+          const xa = Math.max(x, xs[k]), xb = Math.min(x + st, xs[k + 1]); if (xb - xa < .05) continue;
+          const ci = Math.round(x / st), h = Math.abs(Math.sin(ci * 12.9898 + r * 78.233) * 43758.5453) % 1;
+          const b = band && (ci % band === 0 || r % band === 0) ? tones.length - 1 : Math.floor(h * (tones.length - (band ? 1 : 0)));
+          bins[b].push(xa, y(xa, z), z, xa, y(xa, z + st), z + st, xb, y(xb, z + st), z + st, xa, y(xa, z), z, xb, y(xb, z + st), z + st, xb, y(xb, z), z);
+        }
+      }
+      bins.forEach((pos, i) => pos.length && tri(pos, tones[i]));
+    };
+    pave(W2(A.haupt), 1.2, [0xb1aaa0, 0xa8a196, 0xbab3a8, 0x9f998f]);
+    pave(W2(A.uni), 1.2, [0xbfb2a2, 0xb4a796, 0xc6baab, 0xa88a7b], 9);   // sandstone tones, red sandstone bands
+    for (const L of A.lines) { const sp = densify(W2(L), 2), ys = sp.map(([x, z]) => hAt(x, z)); sweep(sp, ys, -.35, .35, .19, .05, 0x77746f); }   // granite gutter down the middle
+    // old-town lanterns: dark cast-iron masts with a lantern head; the map's lamps plus one every 32 m along the street
+    const lanterns = A.lamps.map(([x, y]) => [x, -y]);
+    for (const L of A.lines) { const sp = densify(W2(L), 1); let acc = 0, side = 1;
+      for (let i = 1; i < sp.length; i++) { const [ax, az] = sp[i - 1], [bx, bz] = sp[i], l = Math.hypot(bx - ax, bz - az); acc += l;
+        if (acc > 32) { acc = 0; side = -side; const x = bx - (bz - az) / l * 3.1 * side, z = bz + (bx - ax) / l * 3.1 * side; if (!lanterns.some(([lx, lz]) => Math.hypot(lx - x, lz - z) < 12)) lanterns.push([x, z]); } } }
+    for (const [x, z] of lanterns) { const g = hAt(x, z);
+      cyl(.2, .2, .5, x, g, z, 0x2b2d2f, 6); cyl(.07, .1, 3.6, x, g, z, 0x2b2d2f, 6);
+      box(.5, .65, .5, x, g + 4.35, z, .4, 0xe8dcc0); add(new THREE.ConeGeometry(.45, .4, 4).rotateY(.4 + Math.PI / 4).translate(x, g + 4.88, z), 0x2b2d2f);
+      lampGlow.push([x, g + 4.35, z]); }
+    for (const [x, y] of A.benches) { const z = -y, g = hAt(x, z), an = (x * 7.1 + y * 3.3) % Math.PI;
+      box(1.8, .1, .5, x, g + .45, z, an, 0x7a5a3c); box(1.8, .45, .08, x - Math.sin(an) * .25, g + .72, z - Math.cos(an) * .25, an, 0x7a5a3c);
+      for (const s2 of [-.75, .75]) box(.08, .45, .5, x + Math.cos(an) * s2, g + .22, z - Math.sin(an) * s2, an, 0x2b2d2f); }
+  }
+
   /* ---- Königstuhl transmitters: Telekom Fernmeldeturm (102 m, 1958), SWR Fernsehturm (82 m) and a lattice mast ---- */
   for (const T of LMK.towers) {
     const P = W2(T.p), [x, z] = ctr(P), g = Math.min(...P.map(([a, b]) => hAt(a, b))) - 1, S = BEX;
@@ -1494,7 +1531,9 @@ const treePts = [];
     const con = rawH(jx, jz) > 250 ? rnd() < .38 : rnd() < .15;
     treePts.push([jx, jz, con, f > 200]);
   }
+  { const AP = [LMK.alt.uni, LMK.alt.haupt].map(P => P.map(([x, y]) => [x, -y])); for (let i = treePts.length - 1; i >= 0; i--) if (AP.some(P => inPoly(treePts[i][0], treePts[i][1], P))) treePts.splice(i, 1); }   // paved old-town streets
   for (const [x, y] of LMK.bism.trees) treePts.push([x, -y, false, false, .55]);   // street trees on the Bismarckplatz
+  for (const [x, y] of LMK.alt.trees) treePts.push([x, -y, false, false, .6]);    // lindens on the Universitätsplatz and old-town street trees
   { const TS = LMK.thing.p.map(([x, y]) => [x, -y]); for (let i = treePts.length - 1; i >= 0; i--) if (inPoly(treePts[i][0], treePts[i][1], TS)) treePts.splice(i, 1); }   // keep the amphitheatre open
 }
 const decG = new THREE.IcosahedronGeometry(1, 0); decG.scale(1, 1.15, 1); decG.translate(0, 1.0, 0);
@@ -1618,6 +1657,18 @@ const BARGE = vg([
 const boatMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const boatMesh = [SHIP, BARGE].map((g, k) => { const n = boats.filter(b => b.t === k).length; const m = new THREE.InstancedMesh(g, boatMat, Math.max(1, n)); m.count = n; m.castShadow = true; scene.add(m); return m; });
 { const c = [0, 0]; boats.forEach(b => b.idx = c[b.t]++); }
+/* ---------------- pedestrians in the old town ---------------- */
+const walkPaths = LMK.alt.lines.map(L => toPath(L)).filter(p => p.len > 20);
+{ const U2 = LMK.alt.uni, n = U2.length;   // routes across the square between points of its edge
+  for (let k = 0; k < 10; k++) { const a = U2[Math.floor(rnd() * n)], b = U2[Math.floor(rnd() * n)]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 25) walkPaths.push(toPath([a, b])); } }
+const walkers = [];
+walkPaths.forEach((p, pi) => { const n = Math.ceil(p.len / 5); for (let i = 0; i < n; i++) walkers.push({ p: pi, d: rnd() * p.len, dir: rnd() < .5 ? 1 : -1, v: .9 + rnd() * .7, o: (rnd() - .5) * 5, ph: rnd() * 6, y: 0 }); });
+const pBody = vg([[new THREE.CylinderGeometry(.2, .24, .72, 7).translate(0, 1.18, 0), [1, 1, 1]], [box(.5, .14, .3, 0, 1.5, 0), [1, 1, 1]]]);
+const pRest = vg([[box(.36, .82, .22, 0, .41, 0), [.2, .22, .27]], [new THREE.SphereGeometry(.14, 8, 6).translate(0, 1.72, 0), [.86, .7, .58]], [box(.3, .14, .28, 0, .07, .03), [.12, .12, .13]]]);
+const walkMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const walkBody = new THREE.InstancedMesh(pBody, walkMat, Math.max(1, walkers.length)), walkRest = new THREE.InstancedMesh(pRest, walkMat, Math.max(1, walkers.length));
+{ const CL = [0x2f4b7c, 0xa83a32, 0x3b6e4a, 0xe2ddd2, 0x2b2b2e, 0xc9a227, 0x7b4b8a, 0x5d8fb3, 0xd97b3a, 0x8a8f96]; walkers.forEach((w, i) => walkBody.setColorAt(i, tmpC.setHex(CL[Math.floor(rnd() * CL.length)]))); }
+walkBody.count = walkRest.count = walkers.length; walkBody.castShadow = walkRest.castShadow = true; scene.add(walkBody, walkRest);
 const dummy = new THREE.Object3D();
 function updateMovers(dt) {
   const night = U.uNight.value > .5;
@@ -1636,6 +1687,13 @@ function updateMovers(dt) {
     boatMesh[b.t].setMatrixAt(b.idx, dummy.matrix);
   });
   boatMesh.forEach(m => m.instanceMatrix.needsUpdate = true);
+  walkers.forEach((w, i) => {
+    const p = walkPaths[w.p]; w.d += w.v * dt * w.dir; if (w.d < 0 || w.d > p.len) { w.dir *= -1; w.d = Math.max(0, Math.min(p.len, w.d)); }
+    const [x, z, a] = along(p, w.d), px = x - Math.cos(a) * w.o, pz = z + Math.sin(a) * w.o; w.ph += dt * w.v * 7;
+    dummy.position.set(px, hAt(px, pz) + .14 + Math.abs(Math.sin(w.ph)) * .05, pz); dummy.rotation.set(0, a + (w.dir < 0 ? Math.PI : 0), 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+    walkBody.setMatrixAt(i, dummy.matrix); walkRest.setMatrixAt(i, dummy.matrix);
+  });
+  walkBody.instanceMatrix.needsUpdate = walkRest.instanceMatrix.needsUpdate = true;
 }
 
 /* ---------------- weather particles ---------------- */

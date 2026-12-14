@@ -7,7 +7,7 @@ LAT0, LON0 = (S + N) / 2, (W + E) / 2
 KX = 111320 * math.cos(math.radians(LAT0)); KY = 110574
 proj = lambda la, lo: [round((lo - LON0) * KX, 2), round((la - LAT0) * KY, 2)]
 nodes, ways, ntags = {}, {}, {}
-for f in ('raw/hgk.osm', 'raw/auni.osm', 'raw/bism.osm', 'raw/towers.osm', 'raw/hbf.osm', 'raw/neuburg.osm', 'raw/karlstor.osm', 'raw/thing.osm', 'raw/theater.osm'):
+for f in ('raw/hgk.osm', 'raw/auni.osm', 'raw/bism.osm', 'raw/towers.osm', 'raw/hbf.osm', 'raw/neuburg.osm', 'raw/karlstor.osm', 'raw/thing.osm', 'raw/theater.osm', 'raw/altstadt.osm'):
     r = ET.parse(f).getroot()
     for n in r.iter('node'):
         nodes[n.get('id')] = (float(n.get('lat')), float(n.get('lon')))
@@ -82,6 +82,34 @@ out['theater'] = {'p': poly('917858163'), 'court': poly('1268813913'), 'h8': pol
                   'hall': poly('147144018'), 'reh': poly('147144007'), 'wings': [poly('402034495'), poly('147144025')]}
 out['thing'] = {'p': poly('24693208'), 'seats': poly('1078425540'), 'stage': poly('280162387')}   # Thingstätte amphitheatre on the Heiligenberg
 # generic buildings whose centre falls inside these outlines are replaced by the hand-built models
+# Old town: the paved Hauptstraße (pedestrian area) and the Universitätsplatz with their lamps, benches and trees
+def _pip(x, y, P):
+    c = False
+    for i in range(len(P)):
+        (xi, yi), (xj, yj) = P[i], P[i - 1]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi: c = not c
+    return c
+def _dist(x, y, P):
+    best = 1e9
+    for i in range(len(P)):
+        (ax, ay), (bx, by) = P[i - 1], P[i]; dx, dy = bx - ax, by - ay; l2 = dx * dx + dy * dy or 1
+        t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / l2)); best = min(best, math.hypot(ax + dx * t - x, ay + dy * t - y))
+    return best
+uni, haupt = poly('14327307'), poly('236229954')
+inside = lambda x, y, d=2.5: any(_pip(x, y, P) or _dist(x, y, P) < d for P in (uni, haupt))
+hl = [line(w) for w, (refs, t) in ways.items() if t.get('name') == 'Hauptstraße' and t.get('highway') in ('pedestrian', 'residential') and all(r in nodes for r in refs)]
+hl = [L for L in hl if L[0] != L[-1] and any(inside(x, y, 1) for x, y in L)]   # centre lines only, not the area outline
+def nodes_with(pred):
+    res = []
+    for nid, t in ntags.items():
+        if pred(t):
+            x, y = proj(*nodes[nid])
+            if inside(x, y): res.append([x, y])
+    return res
+out['alt'] = {'uni': uni, 'haupt': haupt, 'lines': hl,
+              'lamps': nodes_with(lambda t: t.get('highway') == 'street_lamp'),
+              'benches': nodes_with(lambda t: t.get('amenity') == 'bench'),
+              'trees': nodes_with(lambda t: t.get('natural') == 'tree')}
 out['excl'] = [out['hgk']['p'], out['auni']['p']] + [t['p'] for t in out['towers']] + [out['hbf']['p'], out['hbf']['bridge']] + roofs + [out['neuburg']['abtei'], out['neuburg']['church'], out['karlstor']['p'], out['thing']['stage'], out['theater']['p']]
 json.dump(out, open(sys.argv[1], 'w'), separators=(',', ':'))
 print({k: (len(v) if isinstance(v, list) else {kk: len(vv) if isinstance(vv, list) else vv for kk, vv in v.items()}) for k, v in out.items()})
