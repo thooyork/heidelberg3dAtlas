@@ -64,6 +64,7 @@ label.l{display:block;font-size:13px;color:var(--mute);margin:10px 0 5px}
 #north{position:fixed;right:18px;bottom:212px;width:44px;height:44px;cursor:pointer;font-weight:800;font-size:12px;color:var(--acc)}
 #north i{display:block;font-style:normal;transition:transform .1s}
 footer{position:fixed;left:22px;right:22px;bottom:8px;display:flex;justify-content:space-between;font-size:11.5px;color:var(--mute);pointer-events:none}
+.modal dl dt{overflow-wrap:anywhere}
 footer button{pointer-events:auto;background:none;border:0;color:var(--mute);cursor:pointer;font-size:11.5px;padding:0}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .lab{position:absolute;left:0;top:0;white-space:nowrap;pointer-events:auto;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:3px 8px 3px 7px;font-size:12px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.12);will-change:transform;display:flex;gap:6px;align-items:center}
@@ -75,16 +76,16 @@ footer button{pointer-events:auto;background:none;border:0;color:var(--mute);cur
 .lab.pin.end{background:var(--acc)}
 .lab.pin::before{display:none}
 .lab.pin em{color:#e9f2ee}
-#about{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,20,15,.35);padding:16px;z-index:10}
-#about.open{display:flex}
-#about .panel{max-width:620px;max-height:86vh;overflow:auto;padding:24px 26px;position:relative;background:var(--panel)}
-#about h2{margin:4px 0 10px;font-size:24px;line-height:1.1}
-#about p{margin:8px 0;font-size:14px}
-#about dl{display:grid;grid-template-columns:8em 1fr;gap:6px 12px;font-size:13px;margin:14px 0}
-#about dt{color:var(--mute)}
-#about dd{margin:0}
-#about a{color:var(--acc)}
-#about .x{position:absolute;right:12px;top:12px;width:40px;height:40px;border:0;background:var(--chip);border-radius:50%;cursor:pointer;font-size:18px}
+.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,20,15,.35);padding:16px;z-index:10}
+.modal.open{display:flex}
+.modal .panel{max-width:620px;max-height:86vh;overflow:auto;padding:24px 26px;position:relative;background:var(--panel)}
+.modal h2{margin:4px 0 10px;font-size:24px;line-height:1.1}
+.modal p{margin:8px 0;font-size:14px}
+.modal dl{display:grid;grid-template-columns:8em 1fr;gap:6px 12px;font-size:13px;margin:14px 0}
+.modal dt{color:var(--mute)}
+.modal dd{margin:0}
+.modal a{color:var(--acc)}
+.modal .x{position:absolute;right:12px;top:12px;width:40px;height:40px;border:0;background:var(--chip);border-radius:50%;cursor:pointer;font-size:18px}
 #status{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:16px 22px;font-weight:600;text-align:center;min-width:260px;transition:opacity .6s}
 #status .bar{height:4px;background:var(--chip);border-radius:3px;margin-top:10px;overflow:hidden}
 #status .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
@@ -194,9 +195,9 @@ body.picking canvas{cursor:crosshair}
   <button id="bFull"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Vollbild</button>
 </nav>
 
-<footer><span>— Echte Kartendaten · Gelände 1,6× · Gebäude 1,3× überhöht</span><button id="about2">Über den Atlas</button></footer>
+<footer><span>— Echte Kartendaten · Gelände 1,6× · Gebäude 1,3× überhöht</span><span class="flinks"><button id="imprint2">Impressum</button> · <button id="about2">Über den Atlas</button></span></footer>
 
-<div id="about" role="dialog" aria-modal="true" aria-labelledby="abH">
+<div id="about" class="modal" role="dialog" aria-modal="true" aria-labelledby="abH">
   <div class="panel">
     <button class="x" aria-label="Schließen">×</button>
     <div class="eyebrow">Über den Atlas</div>
@@ -215,6 +216,22 @@ body.picking canvas{cursor:crosshair}
       <dt>Wanderwege</dt><dd>Benannte Wege aus OpenStreetMap (Philosophenweg, Schlangenweg, Himmelsleiter u. a.)</dd>
       <dt>Darstellung</dt><dd><a href="https://threejs.org/">Three.js</a></dd>
     </dl>
+  </div>
+</div>
+
+<div id="imprint" class="modal" role="dialog" aria-modal="true" aria-labelledby="imH">
+  <div class="panel">
+    <button class="x" aria-label="Schließen">×</button>
+    <div class="eyebrow">Rechtliches</div>
+    <h2 id="imH">Impressum</h2>
+    <dl>
+      <dt>Angaben gemäß § 5 DDG</dt><dd>[Vorname Nachname]<br>[Straße Hausnummer]<br>[PLZ Ort]<br>Deutschland</dd>
+      <dt>Kontakt</dt><dd>E-Mail: [E-Mail-Adresse]</dd>
+      <dt>Verantwortlich nach § 18 Abs. 2 MStV</dt><dd>[Vorname Nachname], Anschrift wie oben</dd>
+    </dl>
+    <p><b>Haftung für Inhalte.</b> Der 3D-Atlas ist eine vereinfachte, künstlerische Darstellung. Alle Angaben ohne Gewähr; er eignet sich nicht zur Navigation oder Vermessung.</p>
+    <p><b>Haftung für Links.</b> Für die Inhalte verlinkter externer Seiten sind ausschließlich deren Betreiber verantwortlich. Zum Zeitpunkt der Verlinkung waren keine Rechtsverstöße erkennbar.</p>
+    <p><b>Urheberrecht.</b> Kartendaten © OpenStreetMap-Mitwirkende (ODbL), Geländedaten von AWS Terrain Tiles / Mapzen. Weitere Quellen stehen unter „Über den Atlas“.</p>
   </div>
 </div>
 
@@ -1979,7 +1996,10 @@ const about = $('#about');
 const openAbout = () => about.classList.add('open'), closeAbout = () => about.classList.remove('open');
 $('#info').onclick = openAbout; $('#about2').onclick = openAbout; about.querySelector('.x').onclick = closeAbout;
 about.onclick = e => { if (e.target === about) closeAbout(); };
-addEventListener('keydown', e => { if (e.key === 'Escape') closeAbout(); });
+const imprint = $('#imprint'), closeImprint = () => imprint.classList.remove('open');
+$('#imprint2').onclick = () => imprint.classList.add('open'); imprint.querySelector('.x').onclick = closeImprint;
+imprint.onclick = e => { if (e.target === imprint) closeImprint(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') { closeAbout(); closeImprint(); } });
 $('#mob').onclick = () => $('#side').classList.toggle('show');
 
 /* ---------------- street names ---------------- */
