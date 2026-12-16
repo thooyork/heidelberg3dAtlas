@@ -23,15 +23,14 @@ body.dark .eyebrow{color:#8fc9b4}
 h1{margin:4px 0 2px;display:flex;align-items:baseline;gap:10px;font-size:44px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
 h1 small{font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--mute);letter-spacing:0}
 .tag{font-size:14px;color:var(--mute)}
-#modes{position:fixed;right:84px;top:18px;padding:5px;display:flex;gap:2px}
+#modes{position:fixed;right:18px;top:18px;padding:5px;display:flex;gap:2px}
 #modes button{border:0;background:none;padding:6px 10px;border-radius:9px;cursor:pointer;line-height:1.2;min-height:44px;font-weight:600;font-size:14px}
 #modes button span{display:block;font-size:11px;font-weight:500;color:var(--mute)}
 #modes button.on{background:var(--acc2);color:#fff}
 #modes button.on span{color:#d8ebe3}
-#season{position:fixed;right:84px;top:84px;padding:8px 12px;display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mute)}
+#season{position:fixed;right:18px;top:84px;padding:8px 12px;display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mute)}
 #season select{border:0;background:none;font-weight:600;font-size:14px;padding:4px;cursor:pointer;color:var(--ink)}
 #season select option{color:#222}
-#info{position:fixed;right:18px;top:18px;width:52px;height:52px;font-size:20px;font-family:Georgia,serif;cursor:pointer}
 #side{position:fixed;left:18px;top:140px;width:300px;max-height:calc(100% - 200px);overflow:auto;padding:14px}
 #side h2{font-size:15px;margin:0 0 10px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--chip);border-radius:10px;padding:3px;margin-bottom:12px}
@@ -65,7 +64,8 @@ label.l{display:block;font-size:13px;color:var(--mute);margin:10px 0 5px}
 #north i{display:block;font-style:normal;transition:transform .1s}
 footer{position:fixed;left:22px;right:22px;bottom:8px;display:flex;justify-content:space-between;font-size:11.5px;color:var(--mute);pointer-events:none}
 .modal dl dt{overflow-wrap:anywhere}
-footer button{pointer-events:auto;background:none;border:0;color:var(--mute);cursor:pointer;font-size:11.5px;padding:0}
+footer button{pointer-events:auto;background:#fff;border:0;border-radius:6px;color:var(--ink);cursor:pointer;font-size:10.5px;padding:3px 7px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+footer .flinks{display:flex;gap:6px;align-items:center}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .lab{position:absolute;left:0;top:0;white-space:nowrap;pointer-events:auto;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:3px 8px 3px 7px;font-size:12px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.12);will-change:transform;display:flex;gap:6px;align-items:center}
 .lab::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--acc2);flex:none}
@@ -153,7 +153,6 @@ body.picking canvas{cursor:crosshair}
 <div id="sv" class="panel"><span class="where" id="svWhere">Straßenansicht</span><span class="help">Ziehen: umsehen · Klick: dorthin gehen · W/S/A/D oder Pfeiltasten</span><button id="svExit">Zurück zur Karte</button></div>
 <div id="pad"><span></span><button data-k="f" class="panel" aria-label="Vorwärts">▲</button><span></span><button data-k="l" class="panel" aria-label="Links drehen">◀</button><button data-k="b" class="panel" aria-label="Zurück">▼</button><button data-k="r" class="panel" aria-label="Rechts drehen">▶</button></div>
 <div id="toast" class="panel" role="status"></div>
-<button id="info" class="panel" aria-label="Über den Atlas und Quellen">i</button>
 <button id="mob" class="panel">Erkunden</button>
 
 <aside id="side" class="panel" aria-label="Heidelberg erkunden">
@@ -195,7 +194,7 @@ body.picking canvas{cursor:crosshair}
   <button id="bFull"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Vollbild</button>
 </nav>
 
-<footer><span>— Echte Kartendaten · Gelände 1,6× · Gebäude 1,3× überhöht</span><span class="flinks"><button id="imprint2">Impressum</button> · <button id="about2">Über den Atlas</button></span></footer>
+<footer><span>— Echte Kartendaten · Gelände 1,6× · Gebäude 1,3× überhöht</span><span class="flinks"><button id="imprint2">Impressum</button><button id="about2">Über den Atlas</button></span></footer>
 
 <div id="about" class="modal" role="dialog" aria-modal="true" aria-labelledby="abH">
   <div class="panel">
@@ -1994,7 +1993,7 @@ $('#zin').onclick = () => zoomBy(.6); $('#zout').onclick = () => zoomBy(1.6);
 controls.addEventListener('start', () => { fly = null; stopTour(); });
 const about = $('#about');
 const openAbout = () => about.classList.add('open'), closeAbout = () => about.classList.remove('open');
-$('#info').onclick = openAbout; $('#about2').onclick = openAbout; about.querySelector('.x').onclick = closeAbout;
+$('#about2').onclick = openAbout; about.querySelector('.x').onclick = closeAbout;
 about.onclick = e => { if (e.target === about) closeAbout(); };
 const imprint = $('#imprint'), closeImprint = () => imprint.classList.remove('open');
 $('#imprint2').onclick = () => imprint.classList.add('open'); imprint.querySelector('.x').onclick = closeImprint;
